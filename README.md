@@ -1,5 +1,7 @@
 # thinkpad-mint-optimizer (`thinkpad-opt`)
 
+[![CI](https://github.com/dgbcoding/thinkpad-mint-optimizer/actions/workflows/test.yml/badge.svg)](https://github.com/dgbcoding/thinkpad-mint-optimizer/actions/workflows/test.yml)
+
 A transparent, **zero-dependency** Python 3 CLI that **audits, benchmarks, safely optimizes (opt-in), and rolls back** Linux Mint / Ubuntu laptops — built with ThinkPad-specific hardware detection and safety guards.
 
 > **Philosophy & Disclaimer:** There are no blind "magic tweak" scripts here. Every laptop family has different quirks (dual GPUs, LUKS/LVM, `s2idle` vs `deep` sleep, hardware AV1 decode, fingerprint readers). `thinkpad-opt` **always audits read-only first**, **dry-runs by default**, **auto-guards risky configurations**, and **generates a rollback script** for every apply run. Always review the dry-run plan and keep a Timeshift snapshot before modifying system files.

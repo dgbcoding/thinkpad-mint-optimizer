@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Syntax check (compileall)
+        run: python3 -m compileall -q src tests
+
+      - name: Run unit and privacy tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: CLI read-only smoke tests
+        run: |
+          ./thinkpad-opt --version
+          ./thinkpad-opt audit
+          ./thinkpad-opt apply --profile lap-battery
+
+      - name: Verify PII redaction on report and JSON audit
+        run: |
+          if ./thinkpad-opt report | grep -q "/home/"; then
+            echo "ERROR: Unredacted /home/ path found in thinkpad-opt report"
+            exit 1
+          fi
+          if ./thinkpad-opt audit --json | grep -q "/home/"; then
+            echo "ERROR: Unredacted /home/ path found in thinkpad-opt audit --json"
+            exit 1
+          fi
