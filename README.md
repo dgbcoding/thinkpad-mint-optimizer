@@ -42,6 +42,9 @@ chmod +x ./thinkpad-opt
 # 1. Read-only audit: see your hardware buckets, watch-outs, and scorecard
 ./thinkpad-opt audit
 
+# 1b. Print a privacy-safe Markdown report for GitHub Issues / forums
+./thinkpad-opt report
+
 # 2. Optional: capture a baseline benchmark (JSON)
 ./thinkpad-opt benchmark --output before.json
 
@@ -68,9 +71,15 @@ sudo ./thinkpad-opt rollback --execute
 - **`balanced`**: Slightly higher battery ceiling (`max_perf_pct=85%`, default ASPM).
 - **`streaming-gaming`**: Prioritizes responsiveness (`EPP=performance` on AC, `balance_performance` on battery, `max_perf_pct=100%`).
 
+## Privacy-First Design
+- **Zero telemetry** and zero unexpected network calls (`audit` and `report` are strictly local and read-only).
+- **`audit --json` and `report` redact personal identifiers by default** (usernames, home paths, Firefox profile IDs, disk UUIDs, Moonlight paths).
+- **Local backup directories use mode `0700`** (owner-only). See [PRIVACY.md](PRIVACY.md) for full details and what to avoid attaching to public issues.
+
 ## Documentation
 - [docs/HARDWARE_BUCKETS.md](docs/HARDWARE_BUCKETS.md) — **"Which bucket is my laptop in?"** (do this / watch out for that for Intel legacy, Intel modern, AMD Ryzen, dual-GPU Optimus, LUKS/LVM/RAID, and Wayland vs X11)
 - [docs/SAFETY_AND_ROLLBACK.md](docs/SAFETY_AND_ROLLBACK.md) — Safety guards, dry-run workflow, `findmnt --verify`, Timeshift, and rollback instructions
+- [PRIVACY.md](PRIVACY.md) — Zero telemetry, default redaction, and safe issue reporting
 
 ## License
 [MIT](LICENSE)

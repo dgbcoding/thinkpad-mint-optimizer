@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
+import stat
 import sys
+import tempfile
 import unittest
 
 SRC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -21,11 +24,13 @@ from thinkpad_opt.detect import (  # noqa: E402
     StorageInfo,
     UsbDevice,
 )
+from thinkpad_opt.privacy import format_markdown_report, sanitize_audit_payload  # noqa: E402
 from thinkpad_opt.rules import (  # noqa: E402
     apply_fstab_noatime_text,
     apply_moonlight_text,
     evaluate_all,
 )
+from thinkpad_opt.runner import ensure_private_dir  # noqa: E402
 
 
 def _by_id(findings):
@@ -201,6 +206,68 @@ class TestPureTextHelpers(unittest.TestCase):
         updated2, changed2 = apply_fstab_noatime_text(updated, "aaaa-bbbb")
         self.assertFalse(changed2)
         self.assertEqual(updated, updated2)
+
+
+class TestPrivacyAndPermissions(unittest.TestCase):
+    def test_sanitize_and_markdown_report_redact_pii(self):
+        p = HardwareProfile(
+            os_id="linuxmint",
+            os_pretty_name="Linux Mint 22.3",
+            kernel_release="6.8.0-163-generic",
+            sys_vendor="LENOVO",
+            product_version="ThinkPad X1 Yoga 3rd",
+            is_thinkpad=True,
+            is_laptop=True,
+            cpu_vendor="GenuineIntel",
+            cpu_model="i7-8650U",
+            target_user="alice",
+            target_home="/home/alice",
+            storage=StorageInfo(
+                root_source="UUID=deadbeef-1234-5678-9abc-def012345678",
+                root_uuid="deadbeef-1234-5678-9abc-def012345678",
+                root_fstype="ext4",
+                root_options="errors=remount-ro",
+            ),
+            swap_devices=[
+                "/dev/zram0 partition 7.7G 0B 100",
+                "/home/alice/private.swap file 2G 0B -2",
+            ],
+            desktop=DesktopInfo(
+                current_desktop="X-Cinnamon",
+                session_type="x11",
+                cinnamon_unredirect=False,
+                firefox_profile_dir="/home/alice/.mozilla/firefox/xyz98765.default-release",
+                moonlight_conf_path="/home/alice/.var/app/com.moonlight_stream.Moonlight/config/Moonlight.conf",
+                moonlight_videocfg=4,
+                moonlight_videodec=0,
+                gamemode_installed=True,
+                gamemode_ini_exists=False,
+            ),
+        )
+        b = classify_buckets(p)
+        findings = evaluate_all(p, b)
+
+        payload_json = json.dumps(sanitize_audit_payload(p, b, findings, version="0.1.0"))
+        report_md = format_markdown_report(p, b, findings, version="0.1.0")
+
+        for leaked in ("alice", "/home/alice", "xyz98765.default-release", "deadbeef-1234-5678-9abc-def012345678", "private.swap"):
+            self.assertNotIn(leaked, payload_json, f"Leaked {leaked} in JSON payload")
+            self.assertNotIn(leaked, report_md, f"Leaked {leaked} in Markdown report")
+        self.assertIn("<firefox-profile>", payload_json)
+        self.assertIn("<redacted-uuid>", payload_json)
+        self.assertIn("Privacy note:", report_md)
+
+    def test_ensure_private_dir_sets_0700(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "backups", "run1")
+            ensure_private_dir(Path_from(target))
+            mode = stat.S_IMODE(os.stat(target).st_mode)
+            self.assertEqual(mode, 0o700)
+
+
+def Path_from(s: str):
+    from pathlib import Path
+    return Path(s)
 
 
 if __name__ == "__main__":

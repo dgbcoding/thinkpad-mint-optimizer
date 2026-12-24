@@ -13,6 +13,7 @@ from . import __version__
 from .benchmark import collect_benchmark, compare_benchmarks, format_benchmark
 from .buckets import classify_buckets
 from .detect import probe_system
+from .privacy import format_markdown_report, sanitize_audit_payload
 from .rules import VALID_PROFILES, Finding, evaluate_all
 from .runner import execute_plan, find_latest_backup, print_plan, run_rollback
 
@@ -51,12 +52,15 @@ def _cmd_audit(args: argparse.Namespace) -> int:
     findings = evaluate_all(profile, buckets, opt_profile=args.profile)
 
     if args.json:
-        payload = {
-            "version": __version__,
-            "profile": dataclasses.asdict(profile),
-            "buckets": dataclasses.asdict(buckets),
-            "findings": [dataclasses.asdict(f) for f in findings],
-        }
+        if args.raw:
+            payload = {
+                "version": __version__,
+                "profile": dataclasses.asdict(profile),
+                "buckets": dataclasses.asdict(buckets),
+                "findings": [dataclasses.asdict(f) for f in findings],
+            }
+        else:
+            payload = sanitize_audit_payload(profile, buckets, findings, version=__version__)
         print(json.dumps(payload, indent=2))
         return 0
 
@@ -88,6 +92,17 @@ def _cmd_audit(args: argparse.Namespace) -> int:
     rec_count = sum(1 for f in findings if f.status == "RECOMMEND")
     print(f"\nFound {rec_count} actionable recommendation(s). Preview safely with:")
     print(f"  thinkpad-opt apply --profile {args.profile}")
+    return 0
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    profile = probe_system()
+    buckets = classify_buckets(profile)
+    findings = evaluate_all(profile, buckets, opt_profile=args.profile)
+    if args.json:
+        print(json.dumps(sanitize_audit_payload(profile, buckets, findings, version=__version__), indent=2))
+    else:
+        print(format_markdown_report(profile, buckets, findings, version=__version__))
     return 0
 
 
@@ -168,8 +183,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_audit = sub.add_parser("audit", help="Read-only system audit and hardware bucket report")
     p_audit.add_argument("--profile", choices=VALID_PROFILES, default="lap-battery")
-    p_audit.add_argument("--json", action="store_true", help="Output structured JSON")
+    p_audit.add_argument("--json", action="store_true", help="Output privacy-redacted structured JSON")
+    p_audit.add_argument("--raw", action="store_true", help="Include unredacted local paths/UUIDs in --json output (local debugging only)")
     p_audit.set_defaults(func=_cmd_audit)
+
+    p_report = sub.add_parser("report", help="Print a privacy-safe report for GitHub Issues or forums")
+    p_report.add_argument("--profile", choices=VALID_PROFILES, default="lap-battery")
+    p_report.add_argument("--json", action="store_true", help="Output redacted JSON instead of Markdown")
+    p_report.set_defaults(func=_cmd_report)
 
     p_bench = sub.add_parser("benchmark", help="Run repeatable benchmark or compare two JSON runs")
     p_bench.add_argument("--output", help="Save benchmark JSON to file")

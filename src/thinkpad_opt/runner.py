@@ -58,13 +58,20 @@ def print_plan(findings: List[Finding]) -> None:
     print(f"\nTotal actions planned: {total_actions}")
 
 
+def ensure_private_dir(path: Path) -> Path:
+    """Create a directory with owner-only permissions (0700)."""
+    path.mkdir(parents=True, exist_ok=True)
+    os.chmod(path, 0o700)
+    return path
+
+
 def _backup_file(path_str: str, backup_dir: Path) -> Path | None:
     src = Path(path_str)
     if not src.exists():
         return None
     rel = src.as_posix().lstrip("/").replace("/", "__")
-    dst = backup_dir / "files" / rel
-    dst.parent.mkdir(parents=True, exist_ok=True)
+    files_dir = ensure_private_dir(backup_dir / "files")
+    dst = files_dir / rel
     shutil.copy2(src, dst)
     return dst
 
@@ -102,9 +109,8 @@ def execute_plan(
         print("ERROR: Selected rules require root privileges. Re-run with sudo.", flush=True)
         return 1
 
-    backup_dir = _backup_root(needs_root, profile.target_home)
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Backup directory: {backup_dir}")
+    backup_dir = ensure_private_dir(_backup_root(needs_root, profile.target_home))
+    print(f"Backup directory: {backup_dir} (mode 0700)")
 
     timeshift_note = "Timeshift: not created for this run."
     if use_timeshift and needs_root and shutil.which("timeshift"):
