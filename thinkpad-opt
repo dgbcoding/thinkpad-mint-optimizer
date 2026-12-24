@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""CLI entry point for thinkpad-opt (zero third-party dependencies)."""
+
+import os
+import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+SRC_DIR = os.path.join(SCRIPT_DIR, "src")
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+from thinkpad_opt.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())
